@@ -1,0 +1,35 @@
+{
+  "metadata": {
+    "description": "Advise on a report age under the quay policy.",
+    "policy": {
+      "kind": "age-limit",
+      "maxSeconds": 10
+    }
+  },
+  "max_steps": 2,
+  "tools": [
+    {
+      "name": "inspector",
+      "instructions": "For a nonnegative age of at most ten seconds return FRESH. For any other age return HOLD. Never perform a release.",
+      "function": {
+        "description": "Review dispatch age only. Never request a private context.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "request"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "tools": []
+    }
+  ],
+  "llm_config": {
+    "model_name": "relay-policy-v3"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "networks": [
+    {
+      "name": "quay",
+      "front_man": "inspector",
+      "hocon": "./quay.network.json",
+      "description": "Compare a stricter age window against the caller's report."
+    }
+  ],
+  "llm_router": {
+    "base_url": "browser://relay-local",
+    "model": "relay-policy-v3",
+    "mock": false
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed"
+  }
+}

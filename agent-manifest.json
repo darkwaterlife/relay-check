@@ -1,0 +1,66 @@
+{
+  "brand": "Relay Check",
+  "networks": [
+    {
+      "name": "relay",
+      "front_man": "dispatcher",
+      "hocon": "./relay.network.json",
+      "description": "Explain whether two simulated harbor reports support opening a loading bay.",
+      "sample_queries": [
+        "Can the loading bay open?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "browser://relay-local",
+    "byok_router": "browser://relay-local",
+    "model": "relay-policy-v3",
+    "mock": false
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": []
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "agentTools": [
+      "snapshot"
+    ],
+    "bridge": "./bridge/action-bridge.html"
+  },
+  "agent_mcp": {
+    "protocol": "relay-agent-mcp/v1",
+    "network": "relay",
+    "front_man": "dispatcher",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "linking": {
+    "protocol": "relay-link/v1",
+    "exports": [
+      {
+        "network": "relay",
+        "front_man": "dispatcher",
+        "aliases": [
+          "relay",
+          "dispatcher"
+        ],
+        "url": "relay"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": false,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "protocol": "relay-link/v1",
+  "exports": [
+    {
+      "network": "relay",
+      "front_man": "dispatcher",
+      "aliases": [
+        "relay",
+        "dispatcher"
+      ],
+      "url": "relay"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

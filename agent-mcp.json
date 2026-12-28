@@ -1,0 +1,7 @@
+{
+  "protocol": "relay-agent-mcp/v1",
+  "network": "relay",
+  "front_man": "dispatcher",
+  "available": false,
+  "reason": "This is a static bundle; a public MCP facade requires an application host."
+}
