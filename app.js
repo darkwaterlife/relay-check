@@ -1,5 +1,5 @@
-import {setup} from './review.js'
-import {PolicyEngine as Engine} from './policy.js'
+import {setup} from './review.js?v=neural1'
+import {PolicyEngine as Engine} from './policy.js?v=neural1'
 import {update} from './site-actions.js'
 const $=id=>document.getElementById(id)
 const presets={'Stale report':[95,'Clear','R42'],'Conflicting signals':[12,'Occupied','R42'],'Missing report':[0,'Missing','R42'],'Version mismatch':[14,'Clear','R41'],'Fresh agreement':[12,'Clear','R42']}
