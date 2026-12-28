@@ -17,7 +17,7 @@
   },
   "max_steps": 5,
   "llm_config": {
-    "model_name": "relay-policy-v3"
+    "model_name": "relay-neural-v1"
   },
   "tools": [
     {

@@ -3,12 +3,12 @@ import {RemoteRegistry} from './runtime/remote.js'
 import {consumeAgentBudget} from './runtime/runner.js'
 const by=id=>document.getElementById(id)
 const base=new URL('.',location.href)
-const peer=new URL('peer',base).href
+const peer='https://raw.githubusercontent.com/darkwaterlife/relay-check/d89c69610f1fb16d1d1145c485185cbeda275427/peer'
 const origin=new URL(peer).origin
 function requireTest(ok,why){if(!ok)throw Error(why)}
 export function publicRequest(age){if(!Number.isInteger(age))throw Error('Invalid public age');return {user_message:{text:JSON.stringify({age})}}}
 export function setup(engine){
- by('scope').textContent='Read the quay policy from '+peer+' (manifest, network and links). The policy runs here. No readings or keys are sent.'
+ by('scope').textContent='Allow three public reads from '+origin+' for the Quay policy (manifest, network and links). The policy runs here. No readings or keys are sent.'
  by('compare').onclick=async()=>{
   const raw=by('receipt').textContent
   if(!raw){by('peerResult').textContent='Finish the main check first.';return}
@@ -16,6 +16,7 @@ export function setup(engine){
   if(!snapshot.snapshot.b){by('peerResult').textContent='No age to review. Restore the missing report first.';return}
   const out=by('peerResult');out.textContent='Loading policy…';by('compare').disabled=true
   try{
+   requireTest(origin!==location.origin,'Second origin required')
    const policy={...engine.top.manifest,allowed_peers:[origin]}
    const session=await engine.resolveRemote(peer+'/quay',[],null,policy)
    requireTest(session.network.name==='quay'&&session.network.findFrontMan()==='inspector','Wrong peer')
@@ -24,12 +25,13 @@ export function setup(engine){
    requireTest(Number.isInteger(n)&&n>=1&&n<=60,'Invalid peer policy')
    const age=snapshot.snapshot.b.age
    const request=publicRequest(age)
+   session.llm.trace=[]
    const res=await session.invoke(request,{composition:{deadline:Date.now()+4000,maxAgentCalls:1,agentCalls:0,maxRemoteCalls:0,remoteCalls:0,peerCalls:new Map(),maxCallsPerPeer:0}})
    requireTest(!Object.keys(res.slyData||{}).length,'Private return rejected')
    const verdict=JSON.parse(res.result.text)
    requireTest(verdict.age===age&&typeof verdict.ok==='boolean','Invalid peer reply')
    if(raw!==by('receipt').textContent){out.textContent='Snapshot changed. Run again.';return}
-   const detail={network:session.network.name,router:session.llm.baseUrl,ageSeconds:age,maxSeconds:n,advisory:verdict.ok?'FRESH':'HOLD'}
+   const detail={source:peer,model:session.llm.model,inference:session.llm.trace,network:session.network.name,router:session.llm.baseUrl,ageSeconds:age,maxSeconds:n,advisory:verdict.ok?'FRESH':'HOLD'}
    by('receipt').textContent=JSON.stringify({...snapshot,peer:detail},null,2)
    out.textContent='Quay · '+(verdict.ok?'FRESH':'HOLD')+' under '+n+'s policy. Dispatch is '+age+'s old. Main decision stays '+snapshot.decision+'.'
   }catch(e){out.textContent='Peer unavailable · '+e.message}finally{by('compare').disabled=false}

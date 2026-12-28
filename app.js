@@ -24,7 +24,7 @@ async function refresh(){
  if(pending)return;pending=true
  try{while(true){
  let v=version,s=sample();update(s);engine.history=[]
- engine.top.llm.steps=0
+ engine.top.llm.steps=0;engine.top.llm.trace=[]
 
  let result=JSON.parse((await engine.runTurn('Check bay readiness')).text)
  if(v!==version)continue
@@ -32,8 +32,8 @@ async function refresh(){
  $('why').textContent=ok?'Both checks passed. No real action taken.':result.results.find(r=>!r.ok).reason
  result.results.forEach((r,i)=>line((i?'Agreement':'Freshness')+' · '+(r.ok?'Pass':'Hold')+' — '+r.reason))
  line('Dispatcher · '+result.decision+' · Both checks must pass on the same snapshot.')
- $('count').textContent='3 agents / ' +engine.top.llm.steps+' local steps'
- $('receipt').textContent=JSON.stringify({simulation:true,policy:'relay-policy-v3',maxAgeSeconds:engine.top.llm.policy.maxSeconds,snapshot:s,...result},null,2);$('export').disabled=false;lockInputs(false);break
+ $('count').textContent='3 agents / ' +engine.top.llm.steps+' local steps · neural model'
+ $('receipt').textContent=JSON.stringify({simulation:true,model:engine.top.llm.model,inference:engine.top.llm.trace,policy:'relay-policy-v3',maxAgeSeconds:engine.top.llm.policy.maxSeconds,snapshot:s,...result},null,2);$('export').disabled=false;lockInputs(false);break
  }}catch(e){fail(e)}finally{pending=false}
 }
 function fail(e){$('verdict').textContent='HOLD';$('why').textContent='Check unavailable. '+e.message;console.error(e)}

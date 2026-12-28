@@ -10,35 +10,58 @@ function check(kind,{a,b},policy){
 }
 function answer(obj){return {content:JSON.stringify(obj),toolCalls:[]}}
 function call(name,args){return {id:crypto.randomUUID(),type:'function',function:{name,arguments:JSON.stringify(args)}}}
-// A fixed local routing policy. The reference engine dispatches every call.
-function route({messages,tools},policy){
+import {model,predict,range} from './inference.js'
+function validatePrediction(token,expected){
+ if(token!==expected)throw Error('Model disagrees with policy. Check stopped.')
+}
+function reviewContext(kind,{a,b},p){
+ if(!a||!b)return kind+' missing'
+ if(kind==='freshness')return 'freshness evidence first_'+range(a.age,p.maxSeconds)+' second_'+range(b.age,p.maxSeconds)
+ return 'agreement evidence a_'+a.state+' b_'+b.state+' '+(a.rev===b.rev?'same':'different')
+}
+function route({messages,tools},policy,trace){
+ const request=messages.find(m=>m.role==='user').content
  const names=tools.map(t=>t.function.name),reviews=policy.reviewers
  const outs=messages.filter(m=>m.role==='tool')
  if(reviews.every(n=>names.includes(n))){
- if(!outs.length)return {content:'',toolCalls:reviews.map(n=>call(n,{request:n}))}
+ if(!outs.length){
+  const prompt=[request,...names].join(' ')
+  const first=predict(prompt,names,trace)
+  const next=predict(prompt+' '+first+' delegated',names.filter(n=>n!==first),trace)
+  if(![first,next].every(n=>reviews.includes(n)))throw Error('Unapproved reviewer')
+  return {content:'',toolCalls:[first,next].map(n=>call(n,{request:n}))}
+ }
  if(outs.length!==reviews.length||new Set(outs.map(t=>t.name)).size!==reviews.length)throw Error('Incomplete reviews')
  const results=reviews.map(n=>JSON.parse(JSON.parse(outs.find(t=>t.name===n).content).text))
  if(results.some(r=>typeof r.ok!=='boolean'||!r.reason))throw Error('Invalid evidence')
- return answer({decision:results.every(r=>r.ok)?'READY':'HOLD',results})
+ const decision=predict('dispatcher first_'+(results[0].ok?'pass':'fail')+' second_'+(results[1].ok?'pass':'fail'),['READY','HOLD'],trace)
+ validatePrediction(decision,results.every(r=>r.ok)?'READY':'HOLD')
+ return answer({decision,results})
  }
  if(!names.includes(policy.action))throw Error('Missing action')
- if(!outs.length)return {content:'',toolCalls:[call(policy.action,{})]}
+ if(!outs.length){
+  const selected=predict([request,...names].join(' '),[policy.action],trace)
+  return {content:'',toolCalls:[call(selected,{})]}
+ }
  let data=JSON.parse(outs[0].content),kind=messages.find(m=>m.role==='user').content
  if(!reviews.includes(kind)||data.status!=='succeeded')throw Error('Snapshot unavailable')
- return answer(check(kind,data.result,policy))
+ const token=predict(reviewContext(kind,data.result,policy),['FRESH','EXPIRED','MATCH','CONFLICT','MISSING'],trace)
+ const safety=check(kind,data.result,policy)
+ validatePrediction(token,!data.result.a||!data.result.b?'MISSING':kind==='freshness'?(safety.ok?'FRESH':'EXPIRED'):(safety.ok?'MATCH':'CONFLICT'))
+ return answer({ok:token==='FRESH'||token==='MATCH',reason:safety.reason})
 }
 import {Engine} from './runtime/engine.js'
-const url='browser://relay-local',model='relay-policy-v3'
+const url='browser://relay-local'
 export function localPolicy(config,router){
  const p=config.metadata?.policy
- if(router!==url||config.llm_config?.model_name!==model)throw Error('Unknown local inference profile')
+ if(router!==url||(config.llm_config?.model_name!==model&&!(p?.kind==='age-limit'&&config.llm_config?.model_name==='relay-policy-v3')))throw Error('Unknown local inference profile')
  if(!Number.isInteger(p?.maxSeconds)||p.maxSeconds<1||p.maxSeconds>60)throw Error('Invalid time window')
  if(p.kind==='all-reviews'){
   if(JSON.stringify(p.reviewers)!=='["freshness","agreement"]'||p.action!=='website_snapshot'||p.requiredState!=='Clear')throw Error('Unknown review requirements')
  }else if(p.kind==='age-limit'){
   if(config.tools.length!==1||config.tools[0].tools?.length||config.tools[0].class||config.tools[0].toolbox)throw Error('Peer must be a single read-only policy')
  }else throw Error('Unrecognized policy')
- return {baseUrl:url,policy:p,steps:0,mock:false,publisherFunded:false,
+ return {baseUrl:url,model,trace:[],policy:p,steps:0,mock:false,publisherFunded:false,
   async chat(req){
    if(req.signal?.aborted)throw Error('Cancelled')
    this.steps++
@@ -47,9 +70,12 @@ export function localPolicy(config,router){
     if(req.tools.length)throw Error('Unexpected peer tool')
     const input=JSON.parse(req.messages.find(x=>x.role==='user').content)
     if(Object.keys(input).length!==1||!Number.isInteger(input.age))throw Error('Expected only a whole second age')
-    response=answer({ok:input.age>=0&&input.age<=p.maxSeconds,age:input.age})
-   }else response=route(req,p)
-   if(response.content)req.onContentDelta?.(response.content)
+    const bin=range(input.age,p.maxSeconds)
+    const token=predict('inspector evidence first_'+bin+' second_'+bin,['FRESH','EXPIRED'],this.trace)
+    validatePrediction(token,input.age>=0&&input.age<=p.maxSeconds?'FRESH':'EXPIRED')
+    response=answer({ok:token==='FRESH',age:input.age})
+   }else response=route(req,p,this.trace)
+   if(response.content)for(const chunk of response.content.match(/.{1,24}/gs))req.onContentDelta?.(chunk)
    return response
   }}
 }

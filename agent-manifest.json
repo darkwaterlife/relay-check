@@ -14,7 +14,7 @@
   "llm_router": {
     "base_url": "browser://relay-local",
     "byok_router": "browser://relay-local",
-    "model": "relay-policy-v3",
+    "model": "relay-neural-v1",
     "mock": false
   },
   "allowed_peers": [],
